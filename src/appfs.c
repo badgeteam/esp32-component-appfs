@@ -639,8 +639,9 @@ esp_err_t appfsFormat() {
     memset(&hdr, 0xff, sizeof(hdr));
     memcpy(hdr.magic, APPFS_MAGIC, 8);
     hdr.serial = 0;
-    // Mark pages outside of partition as invalid.
-    int lastPage = (appfsPart->size / APPFS_SECTOR_SZ);
+    // Mark pages outside of partition as invalid. The first sector holds the metadata, so data page j is
+    // sector j + 1 and the partition has size / APPFS_SECTOR_SZ - 1 data pages (see page_in_part()).
+    int lastPage = (appfsPart->size / APPFS_SECTOR_SZ) - 1;
     for (int j = lastPage; j < APPFS_PAGES; j++) {
         AppfsPageInfo pi;
         memset(&pi, 0xff, sizeof(pi));

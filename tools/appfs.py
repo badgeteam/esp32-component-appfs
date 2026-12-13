@@ -167,7 +167,8 @@ class AppFSMeta:
         return (self.header.get_crc32() == self.calc_crc32())
 
     def set_size(self, partition_size):
-        valid_pages = (partition_size // APPFS_SECTOR_SIZE)
+        # The first sector holds the metadata: data page n is sector n + 1.
+        valid_pages = (partition_size // APPFS_SECTOR_SIZE) - 1
         for pageIndex in range(valid_pages, APPFS_PAGES):
             self.pageInfo[pageIndex].set_used(APPFS_ILLEGAL)
 
@@ -237,14 +238,22 @@ class AppFS:
         if not metadata:
             raise ValueError("Failed to format")
 
+        # Partitions formatted on a device before the fix in appfsFormat() left the first page past the end
+        # marked free. Mark every page outside the partition as illegal so that nothing is written there.
+        before = metadata.serialize(True)
+        metadata.set_size(self.size)
+        if metadata.serialize(True) != before:
+            self.set_metadata(metadata)
+
     def get_sector(self, index):
         return self.data[index * APPFS_SECTOR_SIZE : (index + 1) * APPFS_SECTOR_SIZE]
 
     def set_sector(self, index, data):
         if len(data) != APPFS_SECTOR_SIZE:
             raise ValueError("Invalid sector size")
-        b = len(self.data)
         offset = index * APPFS_SECTOR_SIZE
+        if offset + APPFS_SECTOR_SIZE > self.size:
+            raise ValueError("Sector {} is outside of the partition".format(index))
         self.data = self.data[:offset] + data + self.data[offset + APPFS_SECTOR_SIZE:]
 
     def get_metadata(self, index = None):
