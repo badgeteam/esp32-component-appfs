@@ -420,7 +420,9 @@ IRAM_ATTR esp_err_t appfsBlMapRegions(int fd, AppfsBlRegionToMap* regions, int n
     for (int i = 0; i < noRegions; i++) {
         uint32_t p = regions[i].fileAddr / APPFS_SECTOR_SZ;
         uint32_t vaddr = regions[i].mapAddr & ~(APPFS_SECTOR_SZ - 1);
-        for (uint32_t a = 0; a < regions[i].length; a += APPFS_SECTOR_SZ) {
+        // The region can start inside its first page: count from the start of that page, or the last one can be missed
+        uint32_t length = (regions[i].mapAddr - vaddr) + regions[i].length;
+        for (uint32_t a = 0; a < length; a += APPFS_SECTOR_SZ) {
             uint32_t paddr = appfsPartOffset + ((pages[p] + 1) * APPFS_SECTOR_SZ);
             ESP_LOGI(TAG, "Flash mmap seg %d: %" PRIX32 " from %" PRIX32, i, vaddr, paddr);
 #if CONFIG_IDF_TARGET_ESP32
